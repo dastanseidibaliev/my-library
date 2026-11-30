@@ -1,0 +1,7 @@
+GitHub Pages: my-library-io
+Settings → Pages → Source: GitHub Actions.
+Commit all source directories and .github/workflows/deploy.yml to main.
+Workflow builds dist using npm run build:pages.
+Static version uses HashRouter, public asset paths and external full-text links.
+Shared comments and the Node.js API require Render or another Node host; they are unavailable on Pages.
+Demo accounts and edits remain local, not real server authentication. Use fictitious credentials.

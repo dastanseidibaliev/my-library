@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {createLibraryMiddleware,stripGutenberg,textSource} from '../server/library.mjs';
+import {paginate} from '../src/utils/readerPages.js';
+import {books,editionCover} from '../src/mocks/books.js';
+import {mergeBooks} from '../src/utils/mergeBooks.js';
+import {canRead} from '../src/utils/bookAccess.js';
+test('pagination preserves text and ordering',()=>{const text=Array.from({length:350},(_,i)=>`word${i}`).join(' ');const pages=paginate(text,100);assert.ok(pages.length>1);assert.equal(pages.join(' '),text);assert.ok(pages.every(p=>p.length<=100));assert.deepEqual(paginate(''),[]);});
+test('catalog, covers and saved data migration',()=>{assert.equal(books.length,10);assert.equal(books.filter(b=>b.fullText).length,4);assert.ok(books.every(canRead));for(const id of [201,204]){const book=books.find(b=>b.id===id);assert.ok(editionCover(book).includes('upload.wikimedia.org'));assert.ok(existsSync('public'+book.cover));const migrated=mergeBooks([{id,title:book.title,cover:`/covers/${id}.png`,available:8}],books);assert.equal(migrated[0].cover,book.cover);assert.equal(migrated[0].available,8);assert.ok(canRead(migrated[0]));}assert.deepEqual(mergeBooks([],books),[]);});
+test('allowed sources and Gutenberg extraction',()=>{assert.equal(textSource('201',4).type,'wiki');assert.equal(textSource('201',5),null);assert.equal(textSource('204',0),null);assert.equal(textSource('208',0).type,'plain');assert.equal(stripGutenberg('intro\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nHello world\n*** END OF THE PROJECT GUTENBERG EBOOK X ***\nlicense'),'Hello world');});
+test('comments shared by independent requests, persisted on disk, validation',async()=>{const dir=mkdtempSync(join(tmpdir(),'lh-test-'));const file=join(dir,'comments.json');const middleware=createLibraryMiddleware(file);const server=createServer((req,res)=>middleware(req,res,()=>{res.statusCode=404;res.end();}));await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/api/comments/201`;const post=(name,text)=>fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,text})});try{assert.equal((await post('Читатель','Интересная книга')).status,201);assert.equal((await post('Второй читатель','Хороший обзор')).status,201);const list=await(await fetch(base)).json();assert.equal(list.length,2);assert.equal(list[1].text,'Интересная книга');assert.equal(JSON.parse(readFileSync(file,'utf8'))['201'].length,2);assert.equal((await post('test@example.com','текст')).status,400);assert.deepEqual(await(await fetch(base.replace('201','202'))).json(),[]);}finally{await new Promise(r=>server.close(r));rmSync(dir,{recursive:true,force:true});}});

@@ -1,0 +1,12 @@
+import { useSearchParams } from 'react-router-dom';
+import BookCard from '../components/BookCard';
+export default function Catalog({ books }) {
+  const [params,setParams]=useSearchParams();
+  const search=params.get('q')||''; const category=params.get('category')||'Все'; const sort=params.get('sort')||'default'; const page=Math.max(1,Math.floor(Number(params.get('page'))||1));
+  function changeParam(key,value){const next=new URLSearchParams(params);if(!value||value==='Все'||value==='default')next.delete(key);else next.set(key,value);next.delete('page');setParams(next);}
+  const categories=[...new Set(books.map(b=>b.category))].sort();
+  const filtered=books.filter(b=>`${b.title} ${b.author}`.toLowerCase().includes(search.trim().toLowerCase())&&(category==='Все'||b.category===category));
+  if(sort==='name') filtered.sort((a,b)=>a.title.localeCompare(b.title,'ru')); if(sort==='new') filtered.reverse();
+  const pages=Math.max(1,Math.ceil(filtered.length/12));const current=Math.min(page,pages);
+  return <main className="container section"><span className="eyebrow">НАЙДИ СВОЮ СЛЕДУЮЩУЮ КНИГУ</span><h1>Каталог книг</h1><p className="muted">Ищи по названию, автору или категории.</p><div className="filters"><input aria-label="Поиск книги" placeholder="Поиск книги или автора..." value={search} onChange={e=>{changeParam('q',e.target.value);}}/><select aria-label="Категория" value={category} onChange={e=>{changeParam('category',e.target.value);}}><option>Все</option>{categories.map(c=><option key={c}>{c}</option>)}</select><select aria-label="Сортировка" value={sort} onChange={e=>{changeParam('sort',e.target.value);}}><option value="default">По умолчанию</option><option value="name">По названию</option><option value="new">Сначала новые</option></select></div><p className="muted">Найдено книг: {filtered.length}</p><div className="book-list">{filtered.slice((current-1)*12,current*12).map(b=><BookCard key={b.id} book={b}/>)}</div>{!filtered.length&&<p className="empty">По вашему запросу ничего не найдено.</p>}{pages>1&&<div className="pagination"><button className="outline-btn" disabled={current===1} onClick={()=>setParams(p=>{const n=new URLSearchParams(p);n.set('page',String(current-1));return n;})}>← Назад</button><span>{current} / {pages}</span><button className="outline-btn" disabled={current===pages} onClick={()=>setParams(p=>{const n=new URLSearchParams(p);n.set('page',String(current+1));return n;})}>Далее →</button></div>}</main>;
+}

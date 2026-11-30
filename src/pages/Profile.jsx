@@ -1,0 +1,2 @@
+import { Link } from 'react-router-dom';
+export default function Profile({user}){return <main className="container section"><span className="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span><h1>Мои книги</h1><div className="profile-card"><h2>{user.name}</h2><p>{user.email}</p><p>Студент</p></div><div className="profile-card"><h2>Свободное чтение</h2><p>Выбирайте любую книгу в каталоге.</p><Link className="text-link" to="/books">Открыть каталог →</Link></div></main>}
