@@ -15,12 +15,13 @@ import ProtectedRoute from './routes/ProtectedRoute';
 import { books as initialBooks } from './mocks/books';
 import { mergeBooks } from './utils/mergeBooks';
 import './App.css';
+import { restoreUser } from './mocks/auth';
 import { isPages } from './utils/assetUrl';
 const Router = isPages ? HashRouter : BrowserRouter;
 
 function getUser() {
   try {
-    return JSON.parse(localStorage.getItem('user'));
+    return restoreUser(JSON.parse(localStorage.getItem('user')));
   } catch {
     return null;
   }
@@ -80,8 +81,8 @@ export default function App() {
           <Route
             path="/profile"
             element={
-              <ProtectedRoute user={user} role="STUDENT">
-                <Profile user={user} />
+              <ProtectedRoute user={user}>
+                <Profile key={user?.id} user={user} onUpdate={login} />
               </ProtectedRoute>
             }
           />
@@ -114,7 +115,7 @@ export default function App() {
         </Routes>
         <footer>
           <div className="container footer-inner">
-            <span>LibraryHub 7.0 · Учебный проект</span>
+            <span>LibraryHub 8.0 · Учебный проект</span>
             <span>Читай. Учись. Вдохновляйся.</span>
           </div>
         </footer>
