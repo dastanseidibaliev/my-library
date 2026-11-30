@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { login, register } from '../src/mocks/auth.js';
+const storage = new Map();
+globalThis.localStorage = {getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value)};
+test('student registration and login', async () => {
+  const user = await register('Test', ' Test@gmail.com ', 'example123');
+  assert.equal(user.role, 'STUDENT');
+  assert.equal(user.email, 'test@gmail.com');
+  assert.equal(user.passwordHash, undefined);
+  assert.deepEqual(await login('TEST@gmail.com','example123','STUDENT'), user);
+  assert.ok(!storage.get('libraryhub-student-accounts').includes('example123'));
+  await assert.rejects(register('Other','test@gmail.com','another123'));
+  await assert.rejects(register('Other','admin@library.com','another123'));
+  await assert.rejects(register('Other','bad-email','another123'));
+  await assert.rejects(register('Other','other@gmail.com','short'));
+  await assert.rejects(login('test@gmail.com','wrongpass','STUDENT'));
+  await assert.rejects(login('test@gmail.com','example123','ADMIN'));
+  assert.equal((await login('admin@library.com','admin123','ADMIN')).role,'ADMIN');
+  assert.equal((await login('student@library.com','student123','STUDENT')).role,'STUDENT');
+});

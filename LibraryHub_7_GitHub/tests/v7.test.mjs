@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {createLibraryMiddleware} from '../server/library.mjs';
+import {editKey,localEdits,saveEdit,removeEdit} from '../src/utils/readingEdits.js';
+import {paginate} from '../src/utils/readerPages.js';
+import {books} from '../src/mocks/books.js';
+test('all ten books have a short version with a small number of pages',()=>{for(const b of books){const p=paginate(b.readerContent.join('\n\n'),550);assert.ok(p.length>=2&&p.length<=4,b.title);assert.ok(p.every(v=>v.length<=550));assert.equal(p.join(' ').replace(/\s+/g,' '),b.readerContent.join(' ').replace(/\s+/g,' '));}});
+test('page edits persist separately per book, mode and page',()=>{const m=new Map();globalThis.localStorage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};const a=editKey(201,'short',0,0),b=editKey(201,'full',0,0);saveEdit(a,'Новая страница');saveEdit(b,'Другой текст');assert.equal(localEdits()[a],'Новая страница');assert.equal(localEdits()[b],'Другой текст');removeEdit(a);assert.equal(localEdits()[a],undefined);assert.equal(localEdits()[b],'Другой текст');});
+test('public comments stay hidden until moderator approves',async()=>{const dir=mkdtempSync(join(tmpdir(),'lh7-'));const middleware=createLibraryMiddleware(join(dir,'comments.json'),{publicMode:true,moderationKey:'test-secret-only'});const server=createServer((req,res)=>middleware(req,res,()=>{res.statusCode=404;res.end();}));await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}/api/`;try{const post=await fetch(base+'comments/201',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Читатель',text:'Хорошая книга'})});assert.equal(post.status,202);assert.deepEqual(await(await fetch(base+'comments/201')).json(),[]);assert.equal((await fetch(base+'moderation/201')).status,403);const headers={Authorization:'Bearer test-secret-only','Content-Type':'application/json'};const pending=await(await fetch(base+'moderation/201',{headers})).json();assert.equal(pending.length,1);const approved=await fetch(base+'moderation/201',{method:'POST',headers,body:JSON.stringify({action:'approve',id:pending[0].id})});assert.equal(approved.status,200);assert.equal((await(await fetch(base+'comments/201')).json()).length,1);}finally{await new Promise(r=>server.close(r));rmSync(dir,{recursive:true,force:true});}});
