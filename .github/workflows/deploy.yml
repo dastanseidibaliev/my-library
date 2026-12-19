@@ -1,4 +1,4 @@
-name: Publish LibraryHub to GitHub Pages
+name: LibraryHub Pages
 on:
   push:
     branches: [main]
@@ -11,7 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -20,13 +20,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: npm install
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run build:pages
+        env:
+          VITE_USE_MOCKS: 'true'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      - name: Deploy
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

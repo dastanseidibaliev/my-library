@@ -1,1 +1,40 @@
-<!doctype html><html lang="ru"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><link rel="icon" type="image/svg+xml" href="/logo.svg"/><title>LibraryHub 8.0</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#162b48" />
+    <link rel="icon" href="/logo.svg" />
+    <meta
+      name="description"
+      content="Каталог LibraryHub. Найдите книгу, откройте PDF и следите за сроками возврата в личном кабинете."
+    />
+    <title>LibraryHub · Библиотека</title>
+    <link rel="stylesheet" href="./src/assets/index.css" />
+    <link rel="stylesheet" href="./src/assets/App.css" />
+    <link rel="stylesheet" href="./src/assets/library.css" />
+  </head>
+  <body>
+    <script>
+      if (location.protocol === 'file:') {
+        document.addEventListener('DOMContentLoaded', () => {
+          const info = document.createElement('p');
+          info.textContent =
+            'Распакуйте проект и запустите START.cmd. Затем откройте http://localhost:5173 в браузере.';
+          document.getElementById('page').append(info);
+        });
+      }
+    </script>
+    <div class="app">
+      <header id="nav" class="navbar"></header>
+      <main id="page" class="container section" tabindex="-1"></main>
+      <footer>
+        <div class="container footer-inner">
+          <span>LibraryHub · Учебная библиотека</span><a data-route href="#/books">Каталог книг</a>
+        </div>
+      </footer>
+    </div>
+    <div id="notice" aria-live="polite"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
