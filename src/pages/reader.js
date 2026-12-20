@@ -1,10 +1,13 @@
 import { booksApi, readingApi } from '../api/library.js';
 import { mock, asset } from '../config.js';
-import { link, esc, loading, field, formHtml, wireForm, toast, errorText } from '../ui/common.js';
+import { pdfControls, pdfText, modeControls, paper, editControls, readerView } from '../ui/reader.js';
+import { el, paragraph, loadingView } from '../ui/dom.js';
+import { input, formView } from '../ui/forms.js';
+import { esc, field, formHtml, wireForm, toast } from '../ui/common.js';
 import { paginate, wikiText } from '../library/readerPages.js';
 import { editKey, localEdits, saveEdit, removeEdit, exportEdits } from '../library/readingEdits.js';
 async function pdfPanel(panel, source, bookId, userId, onExit) {
-  panel.innerHTML = loading;
+  panel.replaceChildren(loadingView());
   const pdfjs = await import('../vendor/pdf/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     '../vendor/pdf/pdf.worker.min.mjs',
@@ -28,7 +31,11 @@ async function pdfPanel(panel, source, bookId, userId, onExit) {
   let page = Math.max(1, Math.min(doc.numPages, Number(localStorage.getItem(key)) || 1)),
     zoom = 1,
     version = 0;
-  panel.innerHTML = `<div class="pdf-tools"><button class="outline-btn" data-prev>← Назад</button><span data-count aria-live="polite"></span><button class="outline-btn" data-next>Далее →</button><label>Масштаб <select data-zoom><option value="0.8">80%</option><option selected value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label></div><div class="canvas-shell" data-canvas></div><details class="pdf-text"><summary>Текст текущей страницы</summary><p data-text></p></details>`;
+  panel.replaceChildren(
+    pdfControls(),
+    el('div', { class: 'canvas-shell', 'data-canvas': true }),
+    pdfText(),
+  );
   async function draw() {
     const n = ++version;
     const el = panel.querySelector('[data-canvas]');
@@ -101,7 +108,7 @@ async function notesPanel(container, book, data, ctx) {
     const n = ++version;
     let text = data.readerContent.join('\n\n');
     if (mode === 'full') {
-      container.innerHTML = loading;
+      container.replaceChildren(loadingView());
       try {
         const r = await readingApi.text(book.id, part);
         text = r.type === 'wiki' ? wikiText(r.text) : r.text;
@@ -126,15 +133,23 @@ async function notesPanel(container, book, data, ctx) {
     const k = editKey(book.id, mode, part, page),
       edits = localEdits();
     const text = edits[k] ?? published[k] ?? pages[page] ?? '';
-    container.innerHTML = `<div class="pdf-tools"><button data-mode class="outline-btn">${mode === 'full' ? 'Вернуться к обзору' : 'Обзор'}</button>${!mock && data.fullText ? '<button data-full class="outline-btn">Полный текст</button>' : ''}${mode === 'full' && book.id === '201' ? '<select aria-label="Том">' + parts.map((t, i) => '<option ' + (i === part ? 'selected' : '') + '>' + t + '</option>').join('') + '</select>' : ''}</div><div class="reader-paper"><p class="reading-text">${esc(text)}</p><div class="reading-nav"><button class="outline-btn" data-turn="-1" ${page <= 0 ? 'disabled' : ''}>← Назад</button><span>${page + 1} / ${pages.length}</span><button class="outline-btn" data-turn="1" ${page >= pages.length - 1 ? 'disabled' : ''}>Далее →</button></div></div>${ctx.user.role === 'ADMIN' ? '<div class="pdf-tools"><button data-edit class="outline-btn">Изменить страницу</button><button data-undo class="outline-btn">Отменить правку</button><button data-export class="outline-btn">Экспорт правок</button></div>' : ''}`;
+    const full = mode === 'full';
+    const controls = modeControls({
+      full,
+      allowFull: !mock && data.fullText,
+      volumes: full && book.id === '201' ? parts : null,
+      part,
+    });
+    container.replaceChildren(controls, paper(text, page, pages.length));
+    if (ctx.user.role === 'ADMIN') container.append(editControls());
     container.querySelector('[data-mode]').onclick = () => {
       mode = 'short';
       part = 0;
       load();
     };
-    const full = container.querySelector('[data-full]');
-    if (full)
-      full.onclick = () => {
+    const fullButton = container.querySelector('[data-full]');
+    if (fullButton)
+      fullButton.onclick = () => {
         mode = 'full';
         load();
       };
@@ -155,7 +170,9 @@ async function notesPanel(container, book, data, ctx) {
     if (ctx.user.role === 'ADMIN') {
       container.querySelector('[data-edit]').onclick = () => {
         const p = container.querySelector('.reading-text');
-        p.innerHTML = formHtml(field('text', 'Текст страницы', 'textarea', text), 'Сохранить правку');
+        p.replaceChildren(
+          formView(input('text', 'Текст страницы', 'textarea', text), 'Сохранить правку'),
+        );
         wireForm(p.querySelector('form'), async (body) => {
           saveEdit(k, body.text);
           render();
@@ -238,32 +255,18 @@ async function comments(container, id, user) {
 }
 export async function reader(root, ctx) {
   const [book, data] = await Promise.all([booksApi.get(ctx.id), booksApi.content(ctx.id)]);
-  root.innerHTML = `${link('/books/' + book.id, '← Карточка книги')}<h1 class="reader-title">${esc(book.title)}</h1><p class="lead">${esc(book.author)} · ${data.pdf.sample || book.sample ? 'PDF · учебный обзор произведения' : 'PDF книги'}</p><section class="pdf-panel"></section>${data.readerContent?.length ? '<details class="sheet"><summary>Текстовый режим и редактор обзора</summary><div data-notes></div></details>' : ''}${
-    data.readSources?.length
-      ? '<div class="sheet"><h2>Источники текста</h2>' +
-        data.readSources
-          .filter((s) => /^https:\/\//.test(s.url))
-          .map(
-            (s) =>
-              '<p><a class="text-link" rel="noopener" target="_blank" href="' +
-              esc(s.url) +
-              '">' +
-              esc(s.label) +
-              ' ↗</a></p>',
-          )
-          .join('') +
-        '</div>'
-      : ''
-  }${!mock ? '<section class="sheet" data-comments></section>' : ''}`;
+  root.replaceChildren(...readerView(book, data));
   const panel = root.querySelector('.pdf-panel');
   const waitForPdf = pdfPanel(panel, data.pdf, book.id, ctx.user.id, ctx.onExit).catch((e) => {
     if (panel.isConnected)
-      panel.innerHTML = '<p class="error">Не удалось открыть PDF. ' + errorText(e) + '</p>';
+      panel.replaceChildren(
+        paragraph('Не удалось открыть PDF. ' + (e.message || 'Не удалось выполнить действие.'), 'error'),
+      );
   });
   const notes = root.querySelector('[data-notes]');
   if (notes)
     notes.closest('details').addEventListener('toggle', function () {
-      if (this.open && !notes.innerHTML)
+      if (this.open && !notes.hasChildNodes())
         notesPanel(notes, book, data, ctx).catch((e) => toast(e.message));
     });
   const feedback = root.querySelector('[data-comments]');
