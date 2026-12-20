@@ -1,4 +1,5 @@
-import { debounce, options } from './common.js';
+import { debounce } from './common.js';
+import { option } from './dom.js';
 
 export function loanPicker(form, { inputName, selectName, search, label, rows }) {
   const input = form.elements[inputName];
@@ -6,6 +7,13 @@ export function loanPicker(form, { inputName, selectName, search, label, rows })
   const submit = form.querySelector('[type=submit]');
   const error = form.querySelector('[data-field="' + selectName + '"]');
   let revision = 0;
+  function showOptions(hint, items = []) {
+    const doc = select.ownerDocument;
+    select.replaceChildren(
+      option('', hint, true, doc),
+      ...items.map((row) => option(row.id, row[label], false, doc)),
+    );
+  }
 
   function updateSubmit() {
     submit.disabled = Boolean(form.dataset.busy) || Boolean(form.querySelector('select:disabled'));
@@ -16,15 +24,11 @@ export function loanPicker(form, { inputName, selectName, search, label, rows })
     try {
       const result = rows(await search(input.value.trim()));
       if (n !== revision || !form.isConnected) return;
-      select.innerHTML =
-        '<option value="">' +
-        (result.length ? 'Выбрать' : 'Ничего не найдено') +
-        '</option>' +
-        options(result, '', label);
+      showOptions(result.length ? 'Выбрать' : 'Ничего не найдено', result);
       select.disabled = false;
     } catch (e) {
       if (n !== revision) return;
-      select.innerHTML = '<option value="">Не удалось загрузить</option>';
+      showOptions('Не удалось загрузить');
       error.textContent = e.message;
     } finally {
       if (n === revision) updateSubmit();
@@ -35,7 +39,7 @@ export function loanPicker(form, { inputName, selectName, search, label, rows })
     revision++;
     error.textContent = '';
     select.disabled = true;
-    select.innerHTML = '<option value="">Загрузка…</option>';
+    showOptions('Загрузка…');
     updateSubmit();
   }
   input.oninput = () => {

@@ -95,7 +95,12 @@ test('Поля проверяются до запроса, а ошибка по�
 
 test('Поиск при выдаче блокирует отправку, пока не получен результат последнего запроса', async () => {
   const input = { value: '' },
-    select = {},
+    select = {
+      ownerDocument: { createElement: (tag) => ({ tag }) },
+      replaceChildren(...options) {
+        this.options = options;
+      },
+    },
     submit = {},
     message = {};
   const form = {
@@ -126,11 +131,20 @@ test('Поиск при выдаче блокирует отправку, пок
   assert.equal(submit.disabled, true);
   first.resolve([{ id: 1, title: 'Устаревший ответ' }]);
   await initial;
-  assert.doesNotMatch(select.innerHTML, /Устаревший/);
+  assert.deepEqual(
+    select.options.map((o) => o.textContent),
+    ['Загрузка…'],
+  );
   assert.equal(await nextRequest.promise, 'Автор');
   second.resolve([{ id: 2, title: 'Новая книга' }]);
   await second.promise;
-  assert.match(select.innerHTML, /Новая книга/);
+  assert.deepEqual(
+    select.options.map((o) => [o.value, o.textContent]),
+    [
+      ['', 'Выбрать'],
+      ['2', 'Новая книга'],
+    ],
+  );
   assert.equal(submit.disabled, false);
 });
 
