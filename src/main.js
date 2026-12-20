@@ -8,7 +8,8 @@ import { onCoverError } from './ui/books.js';
 import { toast, routeUrl } from './ui/common.js';
 
 import { selectShelf, toggleMark } from './ui/saved.js';
-import { home, catalog, details, login, favorites, about } from './pages/public.js';
+import { login } from './pages/login.js';
+import { home, catalog, details, favorites, about } from './pages/public.js';
 import { profile } from './pages/profile.js';
 import { reader } from './pages/reader.js';
 import { dashboard, adminBooks, categories, students, loans } from './pages/admin.js';

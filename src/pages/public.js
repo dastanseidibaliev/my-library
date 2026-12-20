@@ -1,8 +1,5 @@
-import { auth, booksApi, categoriesApi } from '../api/library.js';
-import { session } from '../store/session.js';
-import { landingPage } from '../routes/access.js';
-import { asset, mock } from '../config.js';
-import { routeUrl, field, formHtml, wireForm, debounce, listView } from '../ui/common.js';
+import { booksApi, categoriesApi } from '../api/library.js';
+import { routeUrl, debounce, listView } from '../ui/common.js';
 import { heading, paragraph, anchor, box, el, option, pageControls } from '../ui/dom.js';
 import { bookList, bookDetails } from '../ui/books.js';
 import { guide, contacts, hero, shelf, noBookmarks } from '../ui/home.js';
@@ -114,30 +111,4 @@ export async function wireCatalog(root, query, draw, ctx) {
 export async function details(root, ctx, qr) {
   const book = await (qr ? booksApi.byQR(ctx.id) : booksApi.get(ctx.id));
   root.replaceChildren(anchor(routeUrl('/books'), '← Каталог'), bookDetails(book, ctx.user));
-}
-export function login(root, ctx) {
-  root.innerHTML = `<div class="login-form standalone-form"><img src="${asset('logo.svg')}" width="50" height="50" alt=""><h1>Вход в библиотеку</h1><p>Аккаунт студента создаёт библиотекарь.</p>${formHtml(field('email', 'Email', 'email', '', 'required autocomplete="username"') + field('password', 'Пароль', 'password', '', 'required minlength="8" maxlength="128" autocomplete="current-password"'), 'Войти')}${mock ? '<div class="demo-logins"><p class="muted">Заполнить демо-данные</p><div class="table-actions"><button type="button" class="outline-btn" data-demo="student">Студент</button><button type="button" class="outline-btn" data-demo="admin">Администратор</button></div></div>' : ''}</div>`;
-  if (mock)
-    root.querySelectorAll('[data-demo]').forEach(
-      (btn) =>
-        (btn.onclick = async () => {
-          try {
-            const accounts = await auth.demoAccounts();
-            const { email, password } = accounts[btn.dataset.demo];
-            const f = root.querySelector('form');
-            f.elements.email.value = email;
-            f.elements.password.value = password;
-            f.querySelector('button').focus();
-          } catch {
-            root.querySelector('.demo-logins').textContent =
-              'Не удалось загрузить данные демо-аккаунтов.';
-          }
-        }),
-    );
-  wireForm(root.querySelector('form'), async (data) => {
-    const result = await auth.login(data);
-    session.set(result.token);
-    ctx.setUser(result.user);
-    ctx.go(landingPage(result.user.role), true);
-  });
 }
