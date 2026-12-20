@@ -19,8 +19,6 @@ import {
   pagination,
   loading,
   empty,
-  debounce,
-  listView,
   timeline,
   statuses,
   routeUrl,
@@ -202,124 +200,8 @@ export async function adminBooks(root, ctx) {
     });
   });
 }
-export async function categories(root) {
-  root.innerHTML =
-    heading('Категории', '/admin/categories') +
-    '<div class="toolbar">' +
-    button('Новая категория', 'add', '', 'primary-btn') +
-    '</div><div data-list>' +
-    loading +
-    '</div>';
-  let cats = [];
-  async function refresh() {
-    cats = await categoriesApi.list();
-    root.querySelector('[data-list]').innerHTML = cats.length
-      ? table(
-          ['Категория', 'Действия'],
-          cats.map(
-            (c) =>
-              `<tr><td>${esc(c.name)}</td><td><div class="table-actions">${button('Изменить', 'edit', c.id)}${button('Удалить', 'remove', c.id, 'delete-btn')}</div></td></tr>`,
-          ),
-        )
-      : empty('Категорий пока нет');
-  }
-  await refresh();
-  actions(root, async (action, id) => {
-    const c = cats.find((c) => String(c.id) === id);
-    if (action === 'remove') {
-      if (await confirmAction('Удалить категорию?', c.name, 'Удалить')) {
-        await categoriesApi.remove(id);
-        toast('Категория удалена');
-        await refresh();
-      }
-      return;
-    }
-    editor(
-      c ? 'Изменить категорию' : 'Новая категория',
-      field('name', 'Название', 'text', c?.name, 'required maxlength="80"'),
-      async (body) => {
-        await categoriesApi.save(id, body);
-        toast('Категория сохранена');
-        await refresh();
-      },
-    );
-  });
-}
-export async function students(root) {
-  root.innerHTML =
-    heading('Студенты', '/admin/students') +
-    '<div class="toolbar">' +
-    button('Добавить студента', 'add', '', 'primary-btn') +
-    '</div><div class="filters"><label>Поиск студента<input type="search" placeholder="ФИО, группа или email"></label></div><div data-list></div>';
-  const search = root.querySelector('[type=search]');
-  let students = [];
-  const refresh = listView(
-    root.querySelector('[data-list]'),
-    () => studentsApi.list(search.value),
-    (data) => {
-      students = data;
-      return data.length
-        ? table(
-            ['Студент', 'Группа', 'Статус', 'Действия'],
-            data.map(
-              (u) =>
-                `<tr><td><strong>${esc(u.name)}</strong><br>${esc(u.email)}</td><td>${esc(u.group)}</td><td>${u.blocked ? 'Заблокирован' : 'Активен'}</td><td><div class="table-actions">${button('Карточка', 'info', u.id)}${button(u.blocked ? 'Разблокировать' : 'Заблокировать', 'block', u.id)}</div></td></tr>`,
-            ),
-          )
-        : empty('Студенты не найдены');
-    },
-  );
-  search.oninput = debounce(refresh);
-  await refresh();
-  actions(root, async (action, id) => {
-    if (action === 'add') {
-      editor(
-        'Новый студент',
-        field('name', 'ФИО', 'text', '', 'required maxlength="80"') +
-          field('email', 'Email', 'email') +
-          field('group', 'Группа', 'text', '', 'required maxlength="50"') +
-          field(
-            'password',
-            'Временный пароль',
-            'password',
-            '',
-            'required minlength="8" maxlength="128" autocomplete="new-password"',
-          ),
-        async (body) => {
-          await studentsApi.add(body);
-          toast('Студент добавлен');
-          await refresh();
-        },
-        'Создать аккаунт',
-      );
-      return;
-    }
-    const u = students.find((u) => String(u.id) === id);
-    if (action === 'block') {
-      const verb = u.blocked ? 'Разблокировать' : 'Заблокировать';
-      if (await confirmAction(verb + ' студента?', u.name, verb)) {
-        await studentsApi.block(id, !u.blocked);
-        toast('Статус обновлён');
-        await refresh();
-      }
-      return;
-    }
-    const d = await studentsApi.get(id);
-    modal(
-      d.student.name,
-      '<p>' +
-        esc(d.student.email) +
-        ' · ' +
-        esc(d.student.group) +
-        '</p>' +
-        section('Книги на руках', timeline(d.active)) +
-        section('История выдач', timeline(d.history)) +
-        '<p>Текущие штрафы: ' +
-        money(d.fine) +
-        '</p>',
-    );
-  });
-}
+export { categories } from './categories.js';
+export { students } from './students.js';
 export async function loans(root, ctx) {
   root.innerHTML =
     heading('Выдача и возврат', '/admin/loans') +
