@@ -1,9 +1,11 @@
-import { esc, modal, toast, confirmAction } from './common.js';
-import { icon } from './icons.js';
+import { dialog, confirmAction } from './dialog.js';
+import { box, button, paragraph, el as element } from './dom.js';
+import { toast } from './common.js';
+import { svgIcon } from './icons.js';
 import { auth } from '../api/library.js';
 import { session } from '../store/session.js';
 export const hasPhoto = (u) => /^data:image\/(png|jpeg|webp);base64,/.test(u.avatar || '');
-import { el as element } from './dom.js';
+
 export function portrait(u) {
   return element(
     'span',
@@ -19,10 +21,6 @@ function initialsOf(u) {
     .map((word) => Array.from(word)[0])
     .join('')
     .toLocaleUpperCase('ru');
-}
-export function avatar(u) {
-  const initials = initialsOf(u);
-  return `<span class="avatar">${hasPhoto(u) ? `<img alt="Фото профиля" src="${esc(u.avatar)}">` : esc(initials)}</span>`;
 }
 async function saveAvatar(ctx, value) {
   const result = await auth.profile({ avatar: value });
@@ -49,17 +47,49 @@ export function wireAvatar(root, ctx) {
     };
   root.querySelectorAll('[data-photo]').forEach((btn) => (btn.onclick = () => editPhoto(ctx)));
 }
-function editPhoto(ctx) {
-  const d = modal(
-    'Фото профиля',
-    `<div class="photo-editor">
- <div class="portrait">${avatar(ctx.user)}<canvas width="480" height="480" hidden aria-label="Предпросмотр аватара"></canvas></div>
- <input id="photo" aria-label="Выбрать файл для профиля" accept="image/jpeg,image/png,image/webp" type="file" hidden>
- <button class="outline-btn" data-pick>${icon('upload', 17)} Выбрать фото</button>
- <p class="muted">JPG, PNG или WebP до 10 МБ</p>
- <div data-crop hidden><label>Масштаб<input aria-label="Масштаб фото" type="range" min="1" max="3" step="0.01" value="1"></label><p class="muted">Переместите фото мышью, пальцем или стрелками.</p></div>
- <p class="form-error" role="alert"></p><button class="primary-btn" disabled data-save>Сохранить фото</button></div>`,
+function cropControls() {
+  const slider = element('input', {
+    'aria-label': 'Масштаб фото',
+    type: 'range',
+    min: 1,
+    max: 3,
+    step: 0.01,
+    value: 1,
+  });
+  return element(
+    'div',
+    { 'data-crop': true, hidden: true },
+    element('label', {}, 'Масштаб', slider),
+    paragraph('Переместите фото мышью, пальцем или стрелками.', 'muted'),
   );
+}
+function photoEditor(user) {
+  const preview = element('canvas', {
+    width: 480,
+    height: 480,
+    hidden: true,
+    'aria-label': 'Предпросмотр аватара',
+  });
+  const file = element('input', {
+    id: 'photo',
+    'aria-label': 'Выбрать файл для профиля',
+    accept: 'image/jpeg,image/png,image/webp',
+    type: 'file',
+    hidden: true,
+  });
+  return box(
+    'photo-editor',
+    box('portrait', portrait(user), preview),
+    file,
+    button([svgIcon('upload', 17), ' Выбрать фото'], { 'data-pick': true }),
+    paragraph('JPG, PNG или WebP до 10 МБ', 'muted'),
+    cropControls(),
+    element('p', { class: 'form-error', role: 'alert' }),
+    button('Сохранить фото', { disabled: true, 'data-save': true }, 'primary-btn'),
+  );
+}
+function editPhoto(ctx) {
+  const d = dialog('Фото профиля', photoEditor(ctx.user));
   const el = (sel) => d.querySelector(sel);
   const picker = el('#photo'),
     canvas = el('canvas'),
