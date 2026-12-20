@@ -3,14 +3,25 @@ import { icon } from './icons.js';
 import { auth } from '../api/library.js';
 import { session } from '../store/session.js';
 export const hasPhoto = (u) => /^data:image\/(png|jpeg|webp);base64,/.test(u.avatar || '');
-export function avatar(u) {
-  const initials = u.name
+import { el as element } from './dom.js';
+export function portrait(u) {
+  return element(
+    'span',
+    { class: 'avatar' },
+    hasPhoto(u) ? element('img', { alt: 'Фото профиля', src: u.avatar }) : initialsOf(u),
+  );
+}
+function initialsOf(u) {
+  return u.name
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((word) => Array.from(word)[0])
     .join('')
     .toLocaleUpperCase('ru');
+}
+export function avatar(u) {
+  const initials = initialsOf(u);
   return `<span class="avatar">${hasPhoto(u) ? `<img alt="Фото профиля" src="${esc(u.avatar)}">` : esc(initials)}</span>`;
 }
 async function saveAvatar(ctx, value) {

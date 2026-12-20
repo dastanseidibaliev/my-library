@@ -1,10 +1,11 @@
-import { asset, hashRoutes } from './config.js';
+import { hashRoutes } from './config.js';
 import { auth } from './api/library.js';
 import { session, sessionKey } from './store/session.js';
 import { resolveRoute } from './routes/access.js';
-import { esc, link, loading, toast, routeUrl, errorText, onCoverError } from './ui/common.js';
-import { icon } from './ui/icons.js';
-import { avatar } from './ui/avatar.js';
+import { el, box, button, loadingView, heading, paragraph, anchor } from './ui/dom.js';
+import { navigation } from './ui/navigation.js';
+import { toast, routeUrl, onCoverError } from './ui/common.js';
+
 import { selectShelf, toggleMark } from './ui/saved.js';
 import { home, catalog, details, login, favorites, about } from './pages/public.js';
 import { profile } from './pages/profile.js';
@@ -29,20 +30,7 @@ const current = () =>
 function nav() {
   document.documentElement.dataset.theme = theme;
   selectShelf(user);
-  const path = current().pathname;
-  const item = (url, title) =>
-    `<a data-route href="${routeUrl(url)}" ${(url === '/' ? path === '/' : path === url || path.startsWith(url + '/')) ? 'aria-current="page"' : ''}>${title}</a>`;
-  const me = user
-    ? `<a data-route class="account" title="Мой профиль" aria-label="Мой профиль" href="${routeUrl('/profile')}">${avatar(user)}</a>
-   <button id="logout" class="icon-btn" aria-label="Выйти" title="Выйти">${icon('logout')}</button>`
-    : `<a data-route href="${routeUrl('/login')}" class="primary-btn signin">${icon('user', 17)}Войти</a>`;
-  const dark = theme === 'dark';
-  document.getElementById('nav').innerHTML =
-    `<div class="nav-inner container"><a data-route href="${routeUrl('/')}" class="brand"><img src="${asset('logo.svg')}" alt=""><span>Library<span>Hub</span></span></a>
-  <nav aria-label="Главное меню">${item('/', 'Главная')}${item('/books', 'Каталог')}${user?.role === 'ADMIN' ? item('/admin', 'Управление') : item('/about', 'О библиотеке')}${user ? item('/profile', user.role === 'STUDENT' ? 'Мои книги' : 'Профиль') : ''}</nav>
-  <div class="nav-user"><a data-route href="${routeUrl('/saved')}" aria-label="Избранное" title="Избранное" class="icon-btn ${path === '/saved' ? 'chosen' : ''}">${icon('bookmark', 21)}</a>
-  <button id="theme" class="icon-btn" aria-label="Переключить тему" title="${dark ? 'Светлая тема' : 'Тёмная тема'}">${icon(dark ? 'sun' : 'moon', 21)}</button>
-  <i></i>${me}</div></div>`;
+  document.getElementById('nav').replaceChildren(navigation(user, current().pathname, theme));
   document.getElementById('theme').onclick = () => {
     theme = theme === 'dark' ? 'light' : 'dark';
     localStorage.setItem('lh-theme', theme);
@@ -69,7 +57,15 @@ function go(path, replace = false) {
   return render();
 }
 function errorPage(root, code, text) {
-  root.innerHTML = `<section class="sheet"><h1>${code}</h1><p>${esc(text)}</p>${link('/', 'На главную', 'primary-btn')}</section>`;
+  root.replaceChildren(
+    el(
+      'section',
+      { class: 'sheet' },
+      heading(code),
+      paragraph(text),
+      anchor(routeUrl('/'), 'На главную', 'primary-btn'),
+    ),
+  );
 }
 async function render() {
   const n = ++version;
@@ -80,11 +76,8 @@ async function render() {
   const { path, redirect, view, id } = resolveRoute(u.pathname, user?.role);
   if (redirect) return go(redirect, true);
   const host = document.getElementById('page');
-  host.innerHTML = '';
-  const root = document.createElement('div');
-  root.className = 'route-view';
-  root.innerHTML = loading;
-  host.append(root);
+  const root = box('route-view', loadingView());
+  host.replaceChildren(root);
   window.scrollTo(0, 0);
   const ctx = {
     user,
@@ -121,11 +114,12 @@ async function render() {
     if (e.status === 403) errorPage(root, 403, 'У вас нет доступа к этой странице.');
     else if (e.status === 404) errorPage(root, 404, 'Запись не найдена.');
     else {
-      root.innerHTML =
-        '<p class="error" role="alert">' +
-        errorText(e) +
-        '</p><button class="outline-btn">Повторить</button>';
-      root.querySelector('button').onclick = render;
+      const retry = button('Повторить');
+      retry.onclick = render;
+      root.replaceChildren(
+        el('p', { class: 'error', role: 'alert' }, e.message || 'Не удалось выполнить действие.'),
+        retry,
+      );
     }
   }
   if (n === version)
