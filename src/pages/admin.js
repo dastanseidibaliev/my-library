@@ -161,10 +161,11 @@ export async function adminBooks(root, ctx) {
     '<div class="toolbar">' +
     button('Добавить книгу', 'add', '', 'primary-btn') +
     '</div>' +
-    filterBar(cats, query) +
+    '<div data-filters></div>' +
     '<div data-results>' +
     loading +
     '</div>';
+  root.querySelector('[data-filters]').replaceWith(filterBar(cats, query));
   const refresh = await wireCatalog(
     root,
     query,

@@ -4,7 +4,8 @@ import { session, sessionKey } from './store/session.js';
 import { resolveRoute } from './routes/access.js';
 import { el, box, button, loadingView, heading, paragraph, anchor } from './ui/dom.js';
 import { navigation } from './ui/navigation.js';
-import { toast, routeUrl, onCoverError } from './ui/common.js';
+import { onCoverError } from './ui/books.js';
+import { toast, routeUrl } from './ui/common.js';
 
 import { selectShelf, toggleMark } from './ui/saved.js';
 import { home, catalog, details, login, favorites, about } from './pages/public.js';

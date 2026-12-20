@@ -1,8 +1,8 @@
 import { validateFile } from '../../shared/uploads.js';
 import { checkFields } from '../utils/validation.js';
-import { markButton } from './saved.js';
-import { asset, base, hashRoutes } from '../config.js';
-import { editions, coverPath } from '../../shared/editions.js';
+
+import { base, hashRoutes } from '../config.js';
+
 export const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -11,33 +11,6 @@ export const esc = (value) =>
 export const routeUrl = (path) => (hashRoutes ? base + '#' + path : base.replace(/\/$/, '') + path);
 export function link(path, label, cls = 'text-link') {
   return '<a data-route class="' + cls + '" href="' + esc(routeUrl(path)) + '">' + esc(label) + '</a>';
-}
-export function cover(book) {
-  const src = book.cover || '/book-icon.svg';
-  const original = Object.hasOwn(editions, book.id) && src === coverPath(book.id);
-  const backup = original ? ' data-edition="' + esc(book.id) + '"' : '';
-  return (
-    '<img class="cover-image" loading="lazy" referrerpolicy="no-referrer"' +
-    backup +
-    ' src="' +
-    esc(/^(data:image\/|https?:\/\/)/i.test(src) ? src : asset(src)) +
-    '" alt="' +
-    esc('Обложка книги «' + book.title + '»') +
-    '">'
-  );
-}
-export function onCoverError(event) {
-  const img = event.target;
-  if (!img.matches?.('img.cover-image')) return;
-  if (img.dataset.edition) {
-    const id = img.dataset.edition;
-    delete img.dataset.edition;
-    if (Object.hasOwn(editions, id)) {
-      img.src = editions[id].image;
-      return;
-    }
-  }
-  if (img.getAttribute('src') !== asset('book-icon.svg')) img.src = asset('book-icon.svg');
 }
 export const money = (n) => new Intl.NumberFormat('ru-RU').format(n) + ' сом';
 export const date = (s) =>
@@ -48,11 +21,6 @@ export const statuses = {
   late: 'Просрочено',
   returned: 'Возвращена',
 };
-export const mark = (b) => markButton(b, esc);
-export function card(b) {
-  return `<article class="book"><div class="book-art"><a data-route href="${esc(routeUrl('/books/' + b.id))}" class="cover-wrap">${cover(b)}</a>${mark(b)}</div>
-  <div class="book-info"><h3>${link('/books/' + b.id, b.title, '')}</h3><p>${esc(b.author)}</p><span class="availability ${b.available ? '' : 'unavailable'}">${b.available ? 'Свободно ' + esc(b.available) + ' из ' + esc(b.copies) : 'Все экземпляры выданы'}</span></div></article>`;
-}
 export const errorText = (e) => esc(e.message || 'Не удалось выполнить действие.');
 export function toast(text) {
   const root = document.getElementById('notice');
@@ -204,7 +172,11 @@ export function listView(root, load, draw) {
     root.setAttribute('aria-busy', 'true');
     try {
       const data = await load();
-      if (n === sequence && root.isConnected) root.innerHTML = draw(data);
+      if (n === sequence && root.isConnected) {
+        const result = draw(data);
+        if (Array.isArray(result)) root.replaceChildren(...result);
+        else root.innerHTML = result;
+      }
     } catch (e) {
       if (n === sequence) root.innerHTML = '<p class="error">' + errorText(e) + '</p>';
     } finally {

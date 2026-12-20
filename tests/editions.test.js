@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { books } from '../shared/catalog.js';
 import { editions, updateEditions } from '../shared/editions.js';
-import { cover } from '../src/ui/common.js';
+import { coverAttributes } from '../src/ui/books.js';
 import { handle } from '../shared/operations.js';
 
 test('10 изданий имеют уникальные ISBN и локальные обложки JPEG или PNG', async () => {
@@ -17,8 +17,10 @@ test('10 изданий имеют уникальные ISBN и локальны
     const bytes = await readFile(new URL('../public' + b.cover, import.meta.url));
     assert.ok(bytes.length > 4096);
     assert.equal(bytes.subarray(0, 3).toString('hex'), b.cover.endsWith('.png') ? '89504e' : 'ffd8ff');
-    assert.ok(cover(b).includes(b.cover));
-    assert.ok(cover(b).includes('Обложка книги «' + b.title + '»'));
+    const image = coverAttributes(b);
+    assert.equal(image.src, b.cover);
+    assert.equal(image.alt, 'Обложка книги «' + b.title + '»');
+    assert.equal(image['data-edition'], b.id);
   }
 });
 
