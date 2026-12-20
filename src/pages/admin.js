@@ -1,6 +1,6 @@
 import { loanPicker } from '../ui/loanPicker.js';
 export { dashboard } from './dashboard.js';
-import { booksApi, categoriesApi, studentsApi, loansApi } from '../api/library.js';
+import { booksApi, studentsApi, loansApi } from '../api/library.js';
 import {
   esc,
   link,
@@ -10,20 +10,16 @@ import {
   wrap,
   formHtml,
   wireForm,
-  options,
   section,
   modal,
   confirmAction,
   toast,
-  readUpload,
-  pagination,
   loading,
   empty,
   timeline,
   statuses,
-  routeUrl,
 } from '../ui/common.js';
-import { filterBar, wireCatalog } from './public.js';
+
 const areas = [
   ['/admin', 'Обзор'],
   ['/admin/books', 'Книги'],
@@ -60,13 +56,6 @@ function actions(root, handler) {
     }
   });
 }
-function editor(title, fields, onSave, submit = 'Сохранить') {
-  const d = modal(title, formHtml(fields, submit));
-  wireForm(d.querySelector('form'), async (body) => {
-    await onSave(body);
-    d.close();
-  });
-}
 function exportLoans(rows) {
   const protect = (value) => {
     let v = String(value ?? '');
@@ -95,111 +84,7 @@ function exportLoans(rows) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(file), 1500);
 }
-async function showQR(book) {
-  const [{ default: QRCode }, { default: levels }] = await Promise.all([
-    import('../vendor/qr/index.js'),
-    import('../vendor/qr/QRErrorCorrectLevel.js'),
-  ]);
-  const url = new URL(routeUrl('/books/qr/' + encodeURIComponent(book.qrCode)), location.origin).href;
-  const qr = new QRCode(-1, levels.M);
-  qr.addData(url);
-  qr.make();
-  const size = qr.getModuleCount();
-  let path = '';
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++)
-      if (qr.isDark(y, x)) path += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-    (size + 8) +
-    ' ' +
-    (size + 8) +
-    '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="' +
-    path +
-    '"/></svg>';
-  const object = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  const d = modal(
-    'QR-код книги',
-    `<div class="qr-print"><h3>${esc(book.title)}</h3><img class="qr" src="${object}" alt="QR-код книги"><p>${esc(url)}</p></div><div class="table-actions"><a class="primary-btn" download="qr-${esc(book.id)}.svg" href="${object}">Скачать SVG</a><button class="outline-btn" data-print>Печать</button></div>`,
-  );
-  d.querySelector('[data-print]').onclick = () => window.print();
-  d.addEventListener('close', () => URL.revokeObjectURL(object), { once: true });
-}
-export async function adminBooks(root, ctx) {
-  const cats = await categoriesApi.list();
-  const query = new URLSearchParams(ctx.query);
-  root.innerHTML =
-    heading('Управление книгами', '/admin/books') +
-    '<div class="toolbar">' +
-    button('Добавить книгу', 'add', '', 'primary-btn') +
-    '</div>' +
-    '<div data-filters></div>' +
-    '<div data-results>' +
-    loading +
-    '</div>';
-  root.querySelector('[data-filters]').replaceWith(filterBar(cats, query));
-  const refresh = await wireCatalog(
-    root,
-    query,
-    (d) =>
-      (d.total
-        ? table(
-            ['Книга', 'Категория', 'Свободно', 'Действия'],
-            d.items.map(
-              (b) =>
-                `<tr><td><strong>${esc(b.title)}</strong><br>${esc(b.author)}</td><td>${esc(b.category)}</td><td>${esc(b.available)} / ${esc(b.copies)}</td><td><div class="table-actions">${button('Изменить', 'edit', b.id)}${button('QR-код', 'qr', b.id)}${button('Удалить', 'remove', b.id, 'delete-btn')}</div></td></tr>`,
-            ),
-          )
-        : empty('Книги не найдены')) + pagination(d),
-    ctx,
-  );
-  actions(root, async (action, id) => {
-    const b = id ? await booksApi.get(id) : {};
-    if (action === 'qr') return showQR(b);
-    if (action === 'remove') {
-      if (await confirmAction('Удалить книгу?', b.title, 'Удалить')) {
-        await booksApi.remove(id);
-        toast('Книга удалена');
-        await refresh();
-      }
-      return;
-    }
-    if (!['add', 'edit'].includes(action)) return;
-    const inputs =
-      field('title', 'Название', 'text', b.title, 'required maxlength="180"') +
-      field('author', 'Автор', 'text', b.author, 'required maxlength="180"') +
-      wrap(
-        'categoryId',
-        'Категория',
-        '<select name="categoryId" required><option value="">Выбрать</option>' +
-          options(cats, b.categoryId) +
-          '</select>',
-      ) +
-      field('description', 'Описание', 'textarea', b.description, 'required maxlength="4000"') +
-      field(
-        'copies',
-        'Количество экземпляров',
-        'number',
-        b.copies || 1,
-        'required min="1" max="9999" step="1"',
-      ) +
-      field(
-        'cover',
-        'Обложка (JPG, PNG, WebP до 2 МБ)',
-        'file',
-        '',
-        (id ? '' : 'required ') + 'accept="image/png,image/jpeg,image/webp"',
-      ) +
-      field('pdf', 'PDF-файл до 8 МБ', 'file', '', (id ? '' : 'required ') + 'accept="application/pdf"');
-    editor(id ? 'Редактирование книги' : 'Новая книга', inputs, async (body) => {
-      const cover = await readUpload(body.cover, 'cover');
-      const pdf = await readUpload(body.pdf, 'pdf');
-      await booksApi.save(id, { ...body, copies: Number(body.copies), cover, pdf });
-      toast(id ? 'Книга обновлена' : 'Книга успешно добавлена');
-      await refresh();
-    });
-  });
-}
+export { adminBooks } from './manageBooks.js';
 export { categories } from './categories.js';
 export { students } from './students.js';
 export async function loans(root, ctx) {
