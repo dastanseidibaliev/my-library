@@ -3,7 +3,8 @@ import { mock, asset } from '../config.js';
 import { pdfControls, pdfText, modeControls, paper, editControls, readerView } from '../ui/reader.js';
 import { el, paragraph, loadingView } from '../ui/dom.js';
 import { input, formView } from '../ui/forms.js';
-import { esc, field, formHtml, wireForm, toast } from '../ui/common.js';
+import { comments } from '../ui/comments.js';
+import { wireForm, toast } from '../ui/common.js';
 import { paginate, wikiText } from '../library/readerPages.js';
 import { editKey, localEdits, saveEdit, removeEdit, exportEdits } from '../library/readingEdits.js';
 async function pdfPanel(panel, source, bookId, userId, onExit) {
@@ -188,70 +189,6 @@ async function notesPanel(container, book, data, ctx) {
     }
   }
   await load();
-}
-async function comments(container, id, user) {
-  const rows = await readingApi.comments(id);
-  container.innerHTML =
-    '<h2>Отзывы читателей</h2>' +
-    rows
-      .map(
-        (r) =>
-          '<article class="comment-item"><strong>' +
-          esc(r.name) +
-          '</strong><p>' +
-          esc(r.text) +
-          '</p></article>',
-      )
-      .join('') +
-    formHtml(
-      field('name', 'Псевдоним', 'text', '', 'required maxlength="30"') +
-        field('text', 'Отзыв', 'textarea', '', 'required maxlength="800"'),
-      'Отправить на модерацию',
-    );
-  wireForm(container.querySelector('form'), async (body) => {
-    await readingApi.post(id, body);
-    toast('Отзыв отправлен на модерацию');
-    await comments(container, id, user);
-  });
-  if (user.role === 'ADMIN') {
-    const mod = document.createElement('details');
-    container.append(mod);
-    mod.innerHTML =
-      '<summary>Модерация</summary>' +
-      formHtml(field('key', 'Ключ модерации', 'password'), 'Загрузить очередь') +
-      '<div data-queue></div>';
-    wireForm(mod.querySelector('form'), async ({ key }) => {
-      const pending = await readingApi.pending(id, key);
-      const queue = mod.querySelector('[data-queue]');
-      queue.innerHTML = pending.length
-        ? pending
-            .map(
-              (r) =>
-                '<p>' +
-                esc(r.text) +
-                ' <button class="outline-btn" data-id="' +
-                esc(r.id) +
-                '" data-act="approve">Одобрить</button> <button class="outline-btn" data-id="' +
-                esc(r.id) +
-                '" data-act="reject">Отклонить</button></p>',
-            )
-            .join('')
-        : 'Очередь пуста';
-      queue.onclick = async (e) => {
-        if (e.target.dataset.act) {
-          try {
-            await readingApi.moderate(id, key, {
-              action: e.target.dataset.act,
-              id: e.target.dataset.id,
-            });
-            await comments(container, id, user);
-          } catch (err) {
-            toast(err.message);
-          }
-        }
-      };
-    });
-  }
 }
 export async function reader(root, ctx) {
   const [book, data] = await Promise.all([booksApi.get(ctx.id), booksApi.content(ctx.id)]);
