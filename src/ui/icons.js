@@ -36,6 +36,3 @@ export function svgIcon(name, size = 20) {
   svg.append(path);
   return svg;
 }
-export function icon(name, size = 20) {
-  return `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
-}

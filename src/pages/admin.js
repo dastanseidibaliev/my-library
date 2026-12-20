@@ -1,5 +1,5 @@
 import { loanPicker } from '../ui/loanPicker.js';
-import { icon } from '../ui/icons.js';
+export { dashboard } from './dashboard.js';
 import { booksApi, categoriesApi, studentsApi, loansApi } from '../api/library.js';
 import {
   esc,
@@ -69,12 +69,6 @@ function editor(title, fields, onSave, submit = 'Сохранить') {
     d.close();
   });
 }
-function graph(days) {
-  if (!days?.length) return '';
-  const max = Math.max(1, ...days.map((d) => d.count));
-  return `<section class="sheet activity"><h2>${icon('chart')} Выдачи за 10 дней</h2>
- <div class="bars">${days.map((d) => `<div class="bar"><strong>${esc(d.count)}</strong><i style="height:${Math.round((d.count / max) * 98) + 3}px"></i><span>${date(d.day).slice(0, 5)}</span></div>`).join('')}</div></section>`;
-}
 function exportLoans(rows) {
   const protect = (value) => {
     let v = String(value ?? '');
@@ -102,26 +96,6 @@ function exportLoans(rows) {
   a.download = 'LibraryHub-loans.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(file), 1500);
-}
-export async function dashboard(root) {
-  const d = await loansApi.dashboard();
-  root.innerHTML =
-    heading('Панель администратора', '/admin') +
-    '<div class="stats-grid">' +
-    [
-      ['Всего книг', d.books],
-      ['Выдано сейчас', d.active],
-      ['Должников', d.debtors],
-      ['Неоплаченные штрафы', money(d.fines)],
-    ]
-      .map(([title, value]) => `<div class="stat-card"><p>${title}</p><h2>${esc(value)}</h2></div>`)
-      .join('') +
-    '</div>' +
-    graph(d.daily) +
-    '<div class="table-actions">' +
-    link('/admin/loans?issue=1', 'Выдать книгу →', 'primary-btn') +
-    link('/admin/books', 'Управление книгами', 'outline-btn') +
-    '</div>';
 }
 async function showQR(book) {
   const [{ default: QRCode }, { default: levels }] = await Promise.all([
