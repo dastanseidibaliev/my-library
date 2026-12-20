@@ -1,4 +1,4 @@
-import { seed } from '../../shared/store.js';
+import { seed, addBlockedDemo } from '../../shared/store.js';
 import { handle } from '../../shared/operations.js';
 import { staticJSON } from './client.js';
 const connection = new Promise((resolve, reject) => {
@@ -27,8 +27,11 @@ let queue = Promise.resolve();
 async function dispatch(request) {
   const db = await connection;
   let state = await read(db);
-  if (!state) {
-    state = await seed(await staticJSON('demo-accounts.json'));
+  if (!state?.hasBlockedDemo) {
+    const accounts = await staticJSON('demo-accounts.json');
+    if (state) await addBlockedDemo(state, accounts.blocked);
+    else state = await seed(accounts);
+    state.hasBlockedDemo = true;
     await save(db, state);
   }
   const result = await handle(state, request);

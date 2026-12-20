@@ -1,4 +1,5 @@
 {
   "admin":{"name":"Библиотекарь","email":"admin@library.com","password":"admin123"},
-  "student":{"name":"Демо Студент","email":"student@library.com","group":"ПвКС-24-9","password":"student123"}
+  "student":{"name":"Демо Студент","email":"student@library.com","group":"ПвКС-24-9","password":"student123"},
+  "blocked":{"name":"Заблокированный студент","email":"blocked@library.com","group":"ПвКС-24-9","password":"blocked123"}
 }

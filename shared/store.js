@@ -26,7 +26,14 @@ export async function newUser(fields, password) {
     ...(await hashPassword(password)),
   };
 }
-export async function seed({ admin, student, now = Date.now() }) {
+// Only mock databases supply this profile. Preserve existing users and manual unblocks.
+export async function addBlockedDemo(db, { email, password, name, group }) {
+  if (db.users.some((user) => user.email.toLowerCase() === email.toLowerCase())) return;
+  const student = await newUser({ email, name, group, role: 'STUDENT' }, password);
+  student.blocked = true;
+  db.users.push(student);
+}
+export async function seed({ admin, student, blocked, now = Date.now() }) {
   const users = [
     await newUser({ ...admin, password: undefined, role: 'ADMIN', group: '' }, admin.password),
   ];
@@ -49,7 +56,9 @@ export async function seed({ admin, student, now = Date.now() }) {
   const loans = student
     ? [recordLoan(users[1], books[0], now - 9 * DAY, 5), recordLoan(users[1], books[1], now - DAY, 3)]
     : [];
-  return { schema: 1, secret: secret(), users, categories, books, loans };
+  const db = { schema: 1, secret: secret(), users, categories, books, loans };
+  if (blocked) await addBlockedDemo(db, blocked);
+  return db;
 }
 export function recordLoan(user, book, now, days) {
   return {
