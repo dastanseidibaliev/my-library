@@ -1,6 +1,6 @@
 import { booksApi, categoriesApi } from '../api/library.js';
 import { routeUrl, debounce, listView } from '../ui/common.js';
-import { heading, paragraph, anchor, box, el, option, pageControls } from '../ui/dom.js';
+import { heading, paragraph, anchor, box, el, option, pageControls, loadingView } from '../ui/dom.js';
 import { bookList, bookDetails } from '../ui/books.js';
 import { guide, contacts, hero, shelf, noBookmarks } from '../ui/home.js';
 import { savedBooks } from '../ui/saved.js';
@@ -69,8 +69,7 @@ export async function catalog(root, ctx) {
   const cats = await categoriesApi.list();
   const query = new URLSearchParams(ctx.query);
   const filters = filterBar(cats, query);
-  const target = box('results');
-  target.setAttribute('data-results', '');
+  const target = el('div', { 'data-results': true }, loadingView());
   root.replaceChildren(heading('Каталог книг'), filters, target);
   query.set('size', '5');
   await wireCatalog(
